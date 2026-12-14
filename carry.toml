@@ -24,6 +24,6 @@ note = "clean rebase onto aurora-wip 2c052ecafefa of upstream PR #1631 head 1b1e
 
 [[carry]]
 pr = "aurora-silicon/mesa#2126"
-commit = "5269cd7b8e07fb105a43605a4dc2b7a293d58f79"
+commit = "47ac1e04ff10e575fcec84f84eb31190dd2b39ab"
 why = "gate legacy G15 ZLS compression to 1x single-layer depth so M3/M3 Pro/M3 Max on legacy pre-27.2 kernels (aurora-7.3) stop hitting VK_ERROR_DEVICE_LOST / EOPNOTSUPP on compressed stencil, MSAA depth, and layered depth in Borealis Vulkan (omacom/omarchy#22108) and Gallium OpenGL"
-note = "clean rebase onto aurora-wip 2c052ecafefa of approved upstream head 3f3871f0b97e preserving all top hunks and additive test-hk-compute-only-copy.c tests (tag carry-input/2126-5269cd7b8e07)"
+note = "clean rebase onto aurora-wip 2c052ecafefa of approved upstream head 3f3871f0b97e preserving all top hunks and additive test-hk-compute-only-copy.c tests (tag carry-input/2126-47ac1e04ff10; includes f4bb251e880 test callsite fix)"
