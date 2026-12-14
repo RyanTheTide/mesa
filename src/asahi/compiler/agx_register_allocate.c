@@ -4314,7 +4314,8 @@ agx_ra(agx_context *ctx)
    if (budget_cut)
       max_possible_regs =
          ROUND_DOWN_TO(max_possible_regs - MIN2(ctx->ra_budget_cut,
-                                                max_possible_regs / 2), 16);
+                                                max_possible_regs / 2),
+                       ctx->ra_budget_cut < 16 ? ra_file_alignment(ctx) : 16);
 
    /* Calculate the demand. We'll use it to determine if we need to spill and to
     * bound register assignment.
@@ -4378,13 +4379,29 @@ agx_ra(agx_context *ctx)
       const unsigned target = ROUND_DOWN_TO(
          MIN2(max_possible_regs, ctx->occupancy_remat_cap),
          ra_file_alignment(ctx));
-      if (spilling || (effective_demand > target &&
-                       agx_calc_register_demand(ctx, true) >= target)) {
+      /* Allow AGX3B remat-only occupancy trials up to one 56-half headroom
+       * band above the non-remat estimate (covering repeatable-load and
+       * source-covered ALU evictions that agx_calc_register_demand(true) does
+       * not discount). If the remat-only spiller still falls back to scratch
+       * (ctx->remat_fallback_spilled) or exceeds target, the occupancy_remat_cap
+       * check after agx_spill() sets ctx->ra_failed = true and discards the
+       * trial cleanly without asserting. */
+      const unsigned AGX_OCCUPANCY_REMAT_HEADROOM_HALVES = 56u;
+      const unsigned remat_slack_headroom =
+         ctx->key->dev.encoding == AGX_ISA_ENCODING_AGX3B
+            ? AGX_OCCUPANCY_REMAT_HEADROOM_HALVES
+            : 0u;
+      const unsigned dem_remat = agx_calc_register_demand(ctx, true);
+      const bool reject_spilling =
+         ctx->key->dev.encoding != AGX_ISA_ENCODING_AGX3B && spilling;
+      if (reject_spilling || (effective_demand > target &&
+                              dem_remat >= target + remat_slack_headroom)) {
          ctx->ra_failed = true;
          return;
       }
 
       remat = effective_demand > target;
+      spilling = false;
       max_possible_regs = target;
    } else if (try_remat_occupancy &&
               effective_demand > agx_round_registers(1) && !spilling) {
@@ -5607,9 +5624,9 @@ cleanup:
  *    regress +8.7% to +47.9% even on G17C.
  *
  * Reject the optional cap (falling back to the next looser cap, then the
- * whole register file) when the RA spill footprint or loop-weighted scalar
- * spill/fill count exceeds a bounded budget, or when loop-weighted spill/fill
- * traffic outpaces loop-weighted texture ops.
+ * whole register file) for M5 loop spills on dense or tight caps, when the
+ * RA spill footprint or scalar spill/fill count exceeds a bounded budget, or
+ * when spill/fill traffic outpaces loop-weighted texture ops.
  */
 #define AGX_SAMPLED_CAP_MAX_SPILL_B        192u
 #define AGX_SAMPLED_CAP_MAX_SCALAR_SPILLS  48u
@@ -5776,6 +5793,18 @@ agx_sampled_cap_spills_excessive(const agx_context *ctx)
                continue;
 
             const unsigned comps = util_bitcount(I->mask);
+            /* An optional tight occupancy cap never pays for hot-loop TPS
+             * spills or reloads: reject any RA spill/fill inside a loop on
+             * DENSE/TIGHT caps so the shader retries at LOOSE (160 halves /
+             * 640 threads), while LOOSE keeps its weighted spill ceiling
+             * instead of dropping all the way to OFF. */
+            if (depth > 0 &&
+                ctx->sampled_cap_applied_level < AGX_SAMPLED_CAP_LOOSE &&
+                ctx->key->dev.encoding == AGX_ISA_ENCODING_AGX3C &&
+                !ctx->key->dev.emit_agx3d) {
+               free(loop_depth);
+               return true;
+            }
             const unsigned scalar_weight =
                depth ? AGX_SAMPLED_CAP_IN_LOOP_WEIGHT : 1u;
             if (is_store)
