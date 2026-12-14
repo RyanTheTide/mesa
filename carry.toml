@@ -18,12 +18,12 @@ note = "clean rebase onto aurora-wip 2c052ecafefa of reviewed net diff 7bcef61a9
 
 [[carry]]
 pr = "aurora-silicon/mesa#1631"
-commit = "4247056ae04a9708ef2ce64596dbf6c5449fe31a"
+commit = "0c1cc56a5085a44787e3a053992db3fa56474392"
 why = "advertise a pure DEVICE_LOCAL cached memory type via DRM_ASAHI_BIND_CACHED for GPU-populated buffers (paired with aurora-silicon/linux#4972; falls back cleanly to uncached on older kernels)"
-note = "clean rebase onto aurora-wip 2c052ecafefa of upstream PR #1631 head 1b1e8232e826 resolving AGX_BO_CACHED bit conflict and heap/memory-type updates (tag carry-input/1631-4247056ae04a)"
+note = "clean rebase onto aurora-wip 2c052ecafefa of upstream PR #1631 head 1b1e8232e826 resolving AGX_BO_CACHED bit conflict and heap/memory-type updates (tag carry-input/1631-0c1cc56a5085; uses has_cached_weights_type for zero-init safety)"
 
 [[carry]]
 pr = "aurora-silicon/mesa#2126"
-commit = "47ac1e04ff10e575fcec84f84eb31190dd2b39ab"
+commit = "58967252c7b45844b8d17124ff121826a37b9623"
 why = "gate legacy G15 ZLS compression to 1x single-layer depth so M3/M3 Pro/M3 Max on legacy pre-27.2 kernels (aurora-7.3) stop hitting VK_ERROR_DEVICE_LOST / EOPNOTSUPP on compressed stencil, MSAA depth, and layered depth in Borealis Vulkan (omacom/omarchy#22108) and Gallium OpenGL"
-note = "clean rebase onto aurora-wip 2c052ecafefa of approved upstream head 3f3871f0b97e preserving all top hunks and additive test-hk-compute-only-copy.c tests (tag carry-input/2126-47ac1e04ff10; includes f4bb251e880 test callsite fix)"
+note = "clean rebase onto aurora-wip 2c052ecafefa of approved upstream head 3f3871f0b97e preserving all top hunks and additive test-hk-compute-only-copy.c tests (tag carry-input/2126-58967252c7b4; includes f4bb251e880 test callsite and contract updates)"
