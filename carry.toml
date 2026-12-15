@@ -5,26 +5,13 @@ series = "7.3"
 [upstream]
 repo = "https://github.com/aurora-silicon/mesa.git"
 ref = "aurora-wip"
-intake = "2c052ecafefa5bccc83e28d6675db796f6f1b7e3"
+intake = "ab76cef20a40438c1bc5a6549606097addb04787"
 
 [inputs]
 repo = "https://github.com/omacom/mesa.git"
 
 [[carry]]
-pr = "aurora-silicon/mesa#415"
-commit = "6b57e0983eef038eb8ce4f27dcb028866ea4d122"
-closed_ok = true
-why = "admit the measured 30-core T6034 G15C contract (M3 Max GPU)"
-note = "clean rebase onto aurora-wip 2c052ecafefa of reviewed net diff 7bcef61a9f4d (tag carry-input/415-6b57e0983eef; closed upstream unmerged 2026-12-14, retained via closed_ok; excludes later automated gfya bot commits)"
-
-[[carry]]
 pr = "aurora-silicon/mesa#1631"
-commit = "0c1cc56a5085a44787e3a053992db3fa56474392"
-why = "advertise a pure DEVICE_LOCAL cached memory type via DRM_ASAHI_BIND_CACHED for GPU-populated buffers (paired with aurora-silicon/linux#4972; falls back cleanly to uncached on older kernels)"
-note = "rebased onto aurora-wip 2c052ecafefa from upstream PR #1631 head 1b1e8232e826 resolving AGX_BO_CACHED bit conflict and heap/memory-type updates, with local zero-init safety fix (has_cached_weights_type / hk_is_cached_weights_type()) (tag carry-input/1631-0c1cc56a5085)"
-
-[[carry]]
-pr = "aurora-silicon/mesa#2126"
-commit = "58967252c7b45844b8d17124ff121826a37b9623"
-why = "gate legacy G15 ZLS compression to 1x single-layer depth so M3/M3 Pro/M3 Max on legacy pre-27.2 kernels (aurora-7.3) stop hitting VK_ERROR_DEVICE_LOST / EOPNOTSUPP on compressed stencil, MSAA depth, and layered depth in Borealis Vulkan (omacom/omarchy#22108) and Gallium OpenGL"
-note = "clean rebase onto aurora-wip 2c052ecafefa of approved upstream head 3f3871f0b97e preserving all top hunks and additive test-hk-compute-only-copy.c tests (tag carry-input/2126-58967252c7b4; includes f4bb251e880 test callsite and contract updates)"
+commit = "993881fc722d07ced2ebcf595b5c4b19b1627a48"
+why = "advertise a pure DEVICE_LOCAL cached memory type via DRM_ASAHI_BIND_CACHED for GPU-populated buffers on drm/asahi kernels (coexists cleanly with mesa#2821 aurora_v2; falls back to uncached on older kernels)"
+note = "rebased onto aurora-wip ab76cef20a40 from carry 0c1cc56a5085: relocated paths to src/aurora/, reserved AGX_BO_CACHED = 1 << 12 after AGX_BO_GPU_CACHED, guarded hk_cached_binds_supported() off aurora_v2 so #2821 mem_types[3] does not overflow, and preserved local has_cached_weights_type zero-init fix (tag carry-input/1631-993881fc722d)"
