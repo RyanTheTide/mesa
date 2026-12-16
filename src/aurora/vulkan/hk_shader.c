@@ -24,11 +24,11 @@
 #include "hk_nir_lower_tes_rq.h"
 #include "hk_native_write_class.h"
 #include "aurora/compiler/agx3_compute_program.h"
-#include "aurora/compiler/agx_nir_m5_mesh.h"
+#include "aurora/compiler/agx_nir_agx3c_mesh.h"
 #include "aurora/compiler/agx3_mesh_core.h"
 #include "hk_nir_sampler_bias.h"
 #include "hk_gen1_rt_indirect_contract.h"
-#include "aurora/compiler/agx_nir_m5_mesh.h"
+#include "aurora/compiler/agx_nir_agx3c_mesh.h"
 #include "aurora/compiler/agx3_mesh_core.h"
 #include "aurora/compiler/agx_nir_gen1_ray_query.h"
 #include "aurora/lib/agx_chip.h"
@@ -629,7 +629,7 @@ hk_preprocess_nir_internal(struct vk_physical_device *vk_pdev, nir_shader *nir)
     * (AGX3D) uses the four-8x8-tile layout_16_tiled without K pairing. */
    const enum agx_chip cmat_chip =
       ((struct hk_physical_device *)vk_pdev)->dev.chip;
-   if (agx_chip_g17_m5(cmat_chip) || cmat_chip == AGX_CHIP_G18G) {
+   if (agx_chip_g17_m5(cmat_chip) || agx_chip_is_agx3d(cmat_chip)) {
       const bool cmat_tiled16 =
          agx_chip_isa_encoding(cmat_chip) != AGX_ISA_ENCODING_AGX3C;
       unsigned wg_sg_m = 1, wg_sg_n = 1;
@@ -785,7 +785,7 @@ hk_preprocess_nir_internal(struct vk_physical_device *vk_pdev, nir_shader *nir)
       else
          agx_preprocess_nir_native(nir, pre_chip);
    }
-   else if (((struct hk_physical_device *)vk_pdev)->dev.chip == AGX_CHIP_G18G) {
+   else if (agx_chip_is_agx3d(((struct hk_physical_device *)vk_pdev)->dev.chip)) {
       if (nir->info.stage == MESA_SHADER_COMPUTE && !nir->info.internal)
          agx_preprocess_nir_g18g_defer_idiv(nir);
       else
@@ -12007,15 +12007,14 @@ hk_gen1_ray_query_layout(struct hk_device *dev, const nir_shader *nir,
    const bool position_fetch =
       dev->vk.enabled_features.rayTracingPositionFetch &&
       dev->gen1_vertex_directory != NULL;
-   /* Compute dispatches own a dedicated CDM kick whose SCS layout can be
-    * selected per dispatch without sharing per-core SCS[0x600c] across
-    * concurrent draws. Graphics stages stay on the 304 B/thread candidate
-    * layout so mixed render passes never race on SCS[0x600c]. */
-   const bool compact = dev->gen1_rq_instances &&
-      nir->info.stage == MESA_SHADER_COMPUTE &&
-      !debug_get_bool_option("HK_AGX3B_RQ_FORCE_CANDIDATES", false) &&
-      agx3b_nir_ray_query_can_use_compact_scs(nir, position_fetch);
-   const bool candidates = dev->gen1_rq_candidates && !compact;
+   /* Every stage uses the 304 B/thread candidate layout. The compact
+    * 88 B/thread Profile 1 layout (agx3b_nir_ray_query_can_use_compact_scs)
+    * stays unselected until it passes on hardware: on J516s (G15S) the ray
+    * tracing pipeline cases that newly qualify for it (TraceRay flags 0,
+    * promoted to Opaque|SkipAABBs with an empty proceed loop), such as
+    * dEQP-VK.ray_tracing_pipeline.acceleration_structures.update.*, fail
+    * with image mismatches and no GPU fault. */
+   const bool candidates = dev->gen1_rq_candidates;
    return (struct agx_gen1_ray_query_layout){
       .payload_uniform = candidates ? 118 : 124,
       .bvh_uniform = 96,
@@ -13063,7 +13062,7 @@ hk_lower_nir_post_tex(struct hk_device *dev, nir_shader *nir,
       /* hk_nir_lower_robust_image_access() leaves formatless loads to this
        * pass. */
       unsigned tex_gen = agx_chip_descriptor_generation(dev->dev.chip);
-      if (dev->dev.chip == AGX_CHIP_G18G)
+      if (agx_chip_is_agx3d(dev->dev.chip))
          tex_gen |= AGX_NIR_TEXTURE_GENERATION_G18G |
                     AGX_NIR_TEXTURE_IMAGE_SIDEBAND;
       if (agx_chip_texture_descriptor_spare_word(dev->dev.chip) &&
@@ -13126,7 +13125,7 @@ hk_lower_nir_post_tex(struct hk_device *dev, nir_shader *nir,
          agx_preprocess_nir_post_lower(nir, dev->dev.chip);
       else if (agx_chip_native_agx3(dev->dev.chip))
          agx_preprocess_nir_native(nir, dev->dev.chip);
-      else if (dev->dev.chip == AGX_CHIP_G18G)
+      else if (agx_chip_is_agx3d(dev->dev.chip))
          agx_preprocess_nir_g18g(nir);
       else if (agx_chip_g17_m5(dev->dev.chip))
          agx_preprocess_nir_m5_chip(nir, dev->dev.chip);
@@ -13713,7 +13712,7 @@ hk_lower_nir_ex(struct hk_device *dev, nir_shader *nir,
             m5_hw_ptr = &m5_hw;
          }
          const bool g18g_gfx_short_stack =
-            dev->dev.chip == AGX_CHIP_G18G &&
+            agx_chip_is_agx3d(dev->dev.chip) &&
             nir->info.stage != MESA_SHADER_COMPUTE;
          NIR_PASS(_, nir, hk_nir_lower_m5_ray_queries_ex, m5_hw_ptr,
                   g18g_gfx_short_stack);
@@ -14812,7 +14811,7 @@ hk_shader_init_vdm_no_cprog(enum agx_chip chip, struct hk_shader *shader)
 {
    memset(&shader->agx3_vdm_state_update_no_cprog, 0,
           sizeof(shader->agx3_vdm_state_update_no_cprog));
-   if (!agx_chip_agx3_path(chip) || chip == AGX_CHIP_G18G ||
+   if (!agx_chip_agx3_path(chip) || agx_chip_is_agx3d(chip) ||
        shader->b.info.stage != MESA_SHADER_VERTEX ||
        !shader->b.info.agx3_preamble_hoistable)
       return;
@@ -16433,7 +16432,7 @@ hk_compile_nir_impl(struct hk_device *dev, const VkAllocationCallbacks *pAllocat
          if (agx_nir_lower_g17p_indexed_samplers(nir, native_agx3))
             shader->info.agx3_indexed_sampler_valid = true;
       }
-   } else if (dev->dev.chip == AGX_CHIP_G18G &&
+   } else if (agx_chip_is_agx3d(dev->dev.chip) &&
               nir->info.stage == MESA_SHADER_COMPUTE) {
       /* The storage routes go first: the state-0 route takes a single
        * storage image (write-only, or Gallium's read-write texture/PBE
@@ -16920,7 +16919,7 @@ hk_compile_nir_impl(struct hk_device *dev, const VkAllocationCallbacks *pAllocat
    }
 
    unsigned root =
-      dev->dev.chip == AGX_CHIP_G18G && shader->info.agx3_storage_image_valid
+      agx_chip_is_agx3d(dev->dev.chip) && shader->info.agx3_storage_image_valid
          ? AGX_G18G_STORAGE_ROOT_HALFS
       : (shader->info.agx3_storage_image_valid ||
                     shader->info.agx3_sampled_storage_valid ||
@@ -17154,7 +17153,7 @@ hk_compile_nir_impl(struct hk_device *dev, const VkAllocationCallbacks *pAllocat
        * with the spill-carrying launch (agx_dev_native_compute_preamble()).
        * G18G never forms a preamble. */
       .agx3_native_cprog = compute_cprog,
-      .no_preamble = dev->dev.chip == AGX_CHIP_G18G ||
+      .no_preamble = agx_chip_is_agx3d(dev->dev.chip) ||
          (agx_chip_g17_m5(dev->dev.chip) && !m5_compute_cprog &&
           !m5_fs_cprog) ||
          /* Native AGX3B forms a preamble when the device supports native
@@ -17502,7 +17501,7 @@ hk_compile_nir_impl(struct hk_device *dev, const VkAllocationCallbacks *pAllocat
       hk_g17p_vertex_compile_info_init(shader, vs_cprog, &compiler_info);
       /* On failure the program info is cleared, so the draw paths see no
        * vertex program variant and refuse the shader there. */
-      if (dev->dev.chip == AGX_CHIP_G18G)
+      if (agx_chip_is_agx3d(dev->dev.chip))
          hk_agx3_g17g_vertex_program_info(dev->dev.chip, &compiler_info,
                                           &shader->agx3_vdm_state_update);
       else
@@ -17517,7 +17516,7 @@ hk_compile_nir_impl(struct hk_device *dev, const VkAllocationCallbacks *pAllocat
           shader->b.info.agx3_preamble_in_base_half +
              shader->b.info.agx3_preamble_in_size_halfs <=
              shader->info.agx3_root_uniform + 4u);
-      if (vs_cprog && dev->dev.chip != AGX_CHIP_G18G &&
+      if (vs_cprog && !agx_chip_is_agx3d(dev->dev.chip) &&
           shader->b.info.has_preamble &&
           shader->b.info.agx3_preamble_hoistable && hoist_in_ok &&
           shader->agx3_vdm_state_update.source_layout ==

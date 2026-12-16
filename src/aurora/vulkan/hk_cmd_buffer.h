@@ -42,7 +42,7 @@
 #include "hk_conditional_render_core.h"
 #include "hk_early_reject.h"
 #include "hk_fragment_main_tests.h"
-#include "hk_g17p_storage_decomp.h"
+#include "hk_agx3b_storage_decomp.h"
 #include "hk_shader.h"
 #include "hk_compute_pair.h"
 #include "hk_sync.h"
@@ -54,7 +54,7 @@
 #include "hk_descriptor_set.h"
 #include "hk_drm_render_core.h"
 #include "hk_attachment_footprint.h"
-#include "hk_g17p_patch.h"
+#include "hk_agx3b_patch.h"
 #include "hk_ioto_arena_core.h"
 #include "hk_nir_root_size.h"
 #include "hk_pipeline_statistics_core.h"
@@ -7917,7 +7917,7 @@ hk_compute_launch_takes_scratch(const struct agx_device *dev)
 {
    if (agx_chip_g17_m5(dev->chip))
       return dev->params.features & DRM_ASAHI_FEATURE_COMPUTE_RESOURCES;
-   if (dev->chip == AGX_CHIP_G18G)
+   if (agx_chip_is_agx3d(dev->chip))
       return agx_g18_compute_resources(dev);
    return true;
 }
@@ -7944,7 +7944,7 @@ hk_dispatch_with_local_size(struct hk_cmd_buffer *cmd, struct hk_cs *cs,
       return;
 
    struct hk_device *dev = hk_cmd_buffer_device(cmd);
-   if (dev->dev.chip == AGX_CHIP_G18G) {
+   if (agx_chip_is_agx3d(dev->dev.chip)) {
       hk_dispatch_g17g_native(cmd, cs, s, grid, local_size);
       return;
    }
