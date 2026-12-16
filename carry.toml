@@ -5,25 +5,19 @@ series = "7.3"
 [upstream]
 repo = "https://github.com/aurora-silicon/mesa.git"
 ref = "aurora-wip"
-intake = "701e42f73ba9c9e60097855c7075756aeebe71c5"
+intake = "ab76cef20a40438c1bc5a6549606097addb04787"
 
 [inputs]
 repo = "https://github.com/omacom/mesa.git"
 
 [[carry]]
-pr = "aurora-silicon/mesa#415"
-commit = "26cff5397406cf0683dda7fc7084aa46bf4e4e78"
-why = "admit the measured 30-core T6034 G15C contract (M3 Max GPU)"
-note = "clean rebase onto aurora-wip 701e42f73ba9 of reviewed net diff 7bcef61a9f4d (tag carry-input/415-26cff5397406; excludes later automated gfya bot commits that delete assistant instruction files)"
-
-[[carry]]
 pr = "aurora-silicon/mesa#1631"
-commit = "161c69e69aeea8e6cc1e5325315cedd026cbd98a"
-why = "advertise a pure DEVICE_LOCAL cached memory type via DRM_ASAHI_BIND_CACHED for GPU-populated buffers (paired with aurora-silicon/linux#4972; falls back cleanly to uncached on older kernels)"
-note = "clean rebase onto aurora-wip 701e42f73ba9 of CI-green upstream head 56d67af077cc (ea47e1a49cef + 9db74c250025 quiet probe and skip virtio; tag carry-input/1631-161c69e69aee)"
+commit = "993881fc722d07ced2ebcf595b5c4b19b1627a48"
+why = "advertise a pure DEVICE_LOCAL cached memory type via DRM_ASAHI_BIND_CACHED for GPU-populated buffers on drm/asahi kernels (coexists cleanly with mesa#2821 aurora_v2; falls back to uncached on older kernels)"
+note = "rebased onto aurora-wip ab76cef20a40 from carry 0c1cc56a5085: relocated paths to src/aurora/, reserved AGX_BO_CACHED = 1 << 12 after AGX_BO_GPU_CACHED, guarded hk_cached_binds_supported() off aurora_v2 so #2821 mem_types[3] does not overflow, and preserved local has_cached_weights_type zero-init fix (tag carry-input/1631-993881fc722d)"
 
 [[carry]]
-pr = "aurora-silicon/mesa#2126"
-commit = "35d87e5f1fb74f4912cb0a263f85516cd5c97c66"
-why = "gate legacy G15 ZLS compression to 1x single-layer depth so M3/M3 Pro/M3 Max on legacy pre-27.2 kernels (aurora-7.3) stop hitting VK_ERROR_DEVICE_LOST / EOPNOTSUPP on compressed stencil, MSAA depth, and layered depth in Borealis Vulkan (omacom/omarchy#22108) and Gallium OpenGL"
-note = "clean rebase onto aurora-wip 701e42f73ba9 of approved upstream head 3f3871f0b97e (4b8eed2ec380 + 3f3871f0b97e admit 1x single-layer depth-only dma-buf imports; tag carry-input/2126-35d87e5f1fb7)"
+pr = "aurora-silicon/mesa#2865"
+commit = "81d5f973efa357f253d1e89e2e1d178b734c6d43"
+why = "fix -Db_ndebug=true -Dbuild-tests=true link failure in hk_sampler_minmax_test (undefined reference to nir_validate_shader)"
+note = "cherry-picked cleanly onto aurora-wip ab76cef20a40 from aurora-silicon/mesa#2865; moves NIR headers before #undef NDEBUG to match test-hk-g17p-mesh-ioto-cache.c (tag carry-input/2865-81d5f973efa3)"
