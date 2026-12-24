@@ -4,7 +4,7 @@ series = "7.3"
 
 [upstream]
 repo = "https://github.com/aurora-silicon/mesa.git"
-ref = "refs/pull/4160/head"
+ref = "release/27.0.0-beta3-compute"
 intake = "31cd8f72b079169ecf32322f4fb6bc5d0f85a94f"
 
 [inputs]
